@@ -596,6 +596,37 @@ static int Divines(const Sim& s) { return s.t.Current().Count("Divine Orb"); }
 
 // The bug of 1.1: a second item in a cell the first one lay in (or flew through) was taken for
 // the first one again.
+static void TestPileSizes() {
+    // The resolver: a pile's size that arrives late or grows; a part taken off changes nothing.
+    FakeGround w;
+    w.reads[6] = NoMods(kChaosPath, 1);
+    w.Scan({ G(6) }, 0.0);
+    CHECK_EQ(w.finds.size(), 1u);
+    CHECK_EQ(w.finds[0].stack, 1);
+    CHECK_EQ(w.readCount[6], 1);
+    w.reads[6] = NoMods(kChaosPath, 2);
+    w.Scan({ G(6) }, 0.1);   // not due yet
+    CHECK_EQ(w.readCount[6], 1);
+    w.Scan({ G(6) }, 0.3);
+    CHECK_EQ(w.finds[0].stack, 2);
+    w.reads[6] = NoMods(kChaosPath, 1);
+    w.Scan({ G(6) }, 0.6);
+    CHECK_EQ(w.finds[0].stack, 2);
+    const int reads = w.readCount[6];
+    for (int i = 0; i < 20; ++i) w.Scan({ G(6) }, 10.0 + 0.1 * i);   // an old pile: rarely
+    CHECK(w.readCount[6] - reads <= 2);
+    // The tracker: the same drop, more units, once.
+    Sim s;
+    s.Frame({ Div(1, 50, 50) });
+    s.t.TakeEvents();
+    s.Frame({ Div(1, 50, 50, 2) });
+    s.Frame({ Div(1, 50, 50, 2) });
+    CHECK_EQ(Divines(s), 2);
+    const std::vector<TrackEvent> e = s.t.TakeEvents();
+    CHECK_EQ(e.size(), 1u);
+    if (!e.empty()) CHECK_EQ(static_cast<int>(e[0].kind), static_cast<int>(TrackEvent::kStackGrew));
+}
+
 static void TestItemsDroppedTogether() {
     Sim a;
     a.Frame({ Div(1, 50, 50), Div(2, 50, 50) });   // one monster, one cell, one scan
@@ -1425,6 +1456,7 @@ int main() {
     TestItemsDroppedTogether();
     TestReentry();
     TestReentryWithoutPosition();
+    TestPileSizes();
     TestPickedUpItemsStayPickedUp();
     TestLeftoversAndReusedIds();
     TestReadBudget();

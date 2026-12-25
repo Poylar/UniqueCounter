@@ -113,7 +113,7 @@ struct FrameObs {
 
 // What the tracker decided about a find, for the event log and the diagnostics.
 struct TrackEvent {
-    enum Kind { kCounted, kReturned, kReturnedNoPos, kHeld, kLeftover, kOwnDrop, kOwnDropLate, kIdReused, kKnown, kNewRun, kResume, kPause };
+    enum Kind { kCounted, kReturned, kReturnedNoPos, kHeld, kLeftover, kOwnDrop, kOwnDropLate, kIdReused, kKnown, kStackGrew, kNewRun, kResume, kPause };
     Kind kind = kCounted;
     double nowSec = 0.0;
     int64_t unix = 0;

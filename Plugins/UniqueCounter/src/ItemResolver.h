@@ -120,6 +120,12 @@ public:
     static constexpr double kRetryFirstSec = 0.05;
     static constexpr double kRetryMaxSec = 1.0;
     static constexpr int kStackTries = 3;
+    // A pile's size is read again while it lies there (it may arrive late, or grow when more of
+    // the same drops onto it): often at first, then rarely.
+    static constexpr double kStackFreshSec = 5.0;
+    static constexpr double kStackEverySec = 0.25;
+    static constexpr double kStackSlowSec = 2.0;
+    static constexpr int kStackReadsPerScan = 24;
 
     ItemResolver() { Seed(); }
 
@@ -220,6 +226,24 @@ public:
             Entry& e = m_cache[id];
             ++m_stats.reads;
             Apply(e, readItem(items[e.index]), nowSec);
+        }
+
+        // The sizes of known piles again, nearest first.
+        m_work.clear();
+        for (const GroundItem& g : items) {
+            const Entry& e = m_cache[g.id];
+            if (e.kind == Kind::kStackable && nowSec >= e.stackAt) m_work.emplace_back(g.distSq, g.id);
+        }
+        std::sort(m_work.begin(), m_work.end());
+        if (m_work.size() > static_cast<size_t>(kStackReadsPerScan)) m_work.resize(static_cast<size_t>(kStackReadsPerScan));
+        for (const auto& [distSq, id] : m_work) {
+            Entry& e = m_cache[id];
+            if (e.stackAt > 0.0) {   // 0: just read by this scan
+                const ItemRead r = readItem(items[e.index]);
+                if (r.outcome != ItemRead::kUnreadable && r.stackKnown && r.path == e.info.path)
+                    e.info.stack = (std::max)(e.info.stack, r.stack);   // a part taken off is no smaller drop
+            }
+            e.stackAt = nowSec + (nowSec - e.firstSeen < kStackFreshSec ? kStackEverySec : kStackSlowSec);
         }
 
         // Identity requests, nearest first, within one budget: each unique, then one item per
@@ -328,6 +352,7 @@ private:
         int identityTries = 0;
         double identityRetryAt = 0.0;
         double firstSeen = 0.0;
+        double stackAt = 0.0;        // a stackable's next size read (0: not planned yet)
         uint64_t epoch = 0;
         size_t index = 0;            // into this scan's items
         GroundFind info;

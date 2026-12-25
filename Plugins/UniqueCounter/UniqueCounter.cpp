@@ -134,6 +134,8 @@ UC::ItemRead ReadGroundItem(const PluginSDK::Context* c, const UC::GroundItem& g
         const int n = c->Components.GetStackCount(inner->Components.Stack);
         if (n > 1 && n <= 5000) r.stack = n;
         else if (n != 1) r.stackKnown = false;   // the Stack component did not read (or read rubbish)
+    } else if (UC::IsCurrencyPath(r.path)) {
+        r.stackKnown = false;   // not there yet: as NinjaPricer, looked for again
     }
     // Currency is known by its path alone, whatever its Mods component reads.
     if (UC::IsCurrencyPath(r.path) || !inner->Components.HasMods()) {
@@ -490,6 +492,10 @@ private:
             if (e.id != 0) line += UcText::Num("  after %.2f s", e.ageSec);
             LogLine(line);
         }
+        if (const int lost = m_resolver.LostUnread(); lost > m_lostLogged) {
+            LogLine(UcText::Num("%-32s", "gone before it could be read") + UcText::Num("%d item(s)", lost - m_lostLogged));
+            m_lostLogged = lost;
+        }
         FlushLog();
     }
 
@@ -598,6 +604,12 @@ private:
         for (auto it = m_toasts.begin(); it != m_toasts.end();) {
             UcUi::Toast& t = *it;
             if (t.shownAt >= 0.0) {
+                const UC::Drop* shown = m_tracker.FindDrop(t.serial);
+                if (shown && shown->stack > t.stack) {   // the pile grew: shown anew with its size
+                    t.stack = shown->stack;
+                    t.price = shown->Value() > 0.0 ? UcUi::FormatValue(shown->Value(), v) : std::string();
+                    t.shownAt = now;
+                }
                 if (now - t.shownAt > m_settings.notifySeconds) it = m_toasts.erase(it);
                 else ++it;
                 continue;
@@ -837,6 +849,7 @@ private:
     double m_pageDrawnAt = -1e9;
     double m_scanEvery = kScanEverySec;
     double m_scanCost = 0.0;
+    int m_lostLogged = 0;
     double m_lastBackpack = -1e9;
     bool m_backpackAsked = false;
     uint64_t m_backpackStamp = 0;
@@ -880,6 +893,6 @@ extern "C" PLUGIN_API void DestroyPlugin(PluginSDK::Plugin* plugin) {
 POEFIXER_PLUGIN_INFO(
     "UniqueCounter",
     "Drop Counter",
-    "1.2.0",
+    "1.2.1",
     "Alex D.",
     "Counts the uniques and high-tier currency that drop on each map, even ones your loot filter hides, with prices, map history, statistics and charts.")

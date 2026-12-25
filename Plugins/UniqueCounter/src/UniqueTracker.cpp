@@ -138,6 +138,7 @@ const char* EventName(TrackEvent::Kind kind) {
     case TrackEvent::kOwnDropLate: return "own drop, taken back";
     case TrackEvent::kIdReused: return "another item under a known id";
     case TrackEvent::kKnown: return "same item, same id";
+    case TrackEvent::kStackGrew: return "bigger stack";
     case TrackEvent::kNewRun: return "area started";
     case TrackEvent::kResume: return "area resumed";
     case TrackEvent::kPause: return "paused in";
@@ -304,8 +305,13 @@ void UniqueTracker::CountFinds(const FrameObs& f) {
             continue;
         }
         if (it->second.visit != m_visit) Note(TrackEvent::kKnown, f, u);
+        const int before = it->second.stack;
         Remember(it->second, u, f.nowSec);
         Enrich(it->second.drop, u);
+        if (u.stack > before) {
+            Note(TrackEvent::kStackGrew, f, u);
+            m_currentChanged = true;
+        }
     }
 
     for (const GroundFind* p : fresh) {

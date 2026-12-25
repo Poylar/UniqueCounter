@@ -1,16 +1,9 @@
-## 1.2.0
+## 1.2.1
 
-- Окно: угол экрана, отступы X/Y, перетаскивание мышью при открытом меню, непрозрачность фона, размер текста.
-- Компактное окно и страница статистики.
-- Тиры уникальных с порогами цен: в сводке, на отдельной вкладке, в деталях карты и в окне.
-- Исправлено: два одинаковых предмета, упавших рядом, считались за один.
-- Находка засчитывается сразу, без ожидания до 2 секунд.
-- Журнал `config/events.log` с каждым решением счётчика.
+- Размер стака перечитывается, пока предмет лежит на земле: если он загрузился позже или вырос, счёт исправляется.
+- В журнал `config/events.log` попадают выросшие стаки и предметы, исчезнувшие до чтения.
 
 ---
 
-- Window: screen corner, X/Y offsets, dragging while the menu is open, background opacity, text size.
-- Compact window and statistics page.
-- Unique tiers with their price ranges in the statistics and the window.
-- Fixed: two identical items dropped side by side counted as one.
-- Drops count at once; `config/events.log` records every decision.
+- A pile's size is read again while it lies on the ground: one that arrives late or grows is counted in full.
+- `config/events.log` also records grown piles and items gone before they could be read.
