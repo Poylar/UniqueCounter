@@ -1,0 +1,30 @@
+# Build output
+x64/
+Release/
+Debug/
+.vs/
+*.user
+*.obj
+*.exe
+*.zip
+tests/ui_preview/out/
+tests/ui_preview/obj/
+tests/ui_preview/resources/
+tests/ui_preview/lang_preview.generated.h
+tests/ui_preview/ui_preview.exp
+tests/ui_preview/ui_preview.lib
+
+# Fetched by tools/get_sdk.ps1 from the POEFixer repositories
+/POEFixer/
+/Directory.Build.props
+/Directory.Build.targets
+/Plugins/UniqueCounter/src/Zone*.h
+
+# Another plugin of the same working folder, and its notes
+/Plugins/PowerCounter/
+/PowerCounter.sln
+/tests/PowerTrackerTests.cpp
+/README.md
+
+# A player's own data
+config/
