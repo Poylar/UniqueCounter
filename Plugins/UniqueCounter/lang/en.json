@@ -44,10 +44,6 @@
   "toast_test_base": "Sample base",
   "settings_data": "Data",
   "settings_data_hint": "The current map and up to 500 previous maps are saved in the plugin's config folder, with the names the host gave the tracked items (currency_paths.txt).",
-  "settings_clear_history": "Clear history",
-  "settings_clear_history_tip": "Deletes the saved previous maps (and so the statistics). The current map stays.",
-  "settings_clear_history_confirm": "Delete every saved previous map?",
-  "settings_clear": "Clear",
   "diag_tip": "What the last scan of the ground saw. Works in the hideout too, where nothing is counted.",
   "diag_items": "Items on the ground: {count}",
   "diag_resolved": "Recognised: {count}",
@@ -198,5 +194,9 @@
   "col_share": "Share",
   "tier_range_from": "from {price}",
   "tier_range_below": "below {price}",
-  "tier_range_none": "no price"
+  "tier_range_none": "no price",
+  "reset_all": "Reset all statistics",
+  "reset_all_tip": "Deletes every saved map and empties the current one. Settings and the tracked list stay.",
+  "reset_all_confirm": "Delete all statistics? Past maps: {count}, and the finds and time of the current map. A copy of the data stays in the config folder until the next reset.",
+  "reset_all_yes": "Yes, reset all"
 }

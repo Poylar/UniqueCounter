@@ -295,13 +295,37 @@ private:
             m_tracker.SetIgnoreOwnDrops(m_settings.ignoreOwnDrops);
             WriteSettings();
         }
-        if (a.clearHistory) m_tracker.ClearHistory();
+        if (a.resetAll) ResetAll();
         if (a.resetCurrent) {
             m_tracker.ResetCurrent();
             m_toasts.clear();
         }
         if (a.testToast) PushTestToast();
-        if (a.clearHistory || a.resetCurrent) Persist(SteadySeconds(), true);
+        if (a.resetCurrent) Persist(SteadySeconds(), true);
+    }
+
+    // Every map and the current one's finds and time. The files are copied aside first, so a
+    // reset by mistake can be undone by hand; without the copy nothing is deleted.
+    void ResetAll() {
+        m_currentSaves.Mark();
+        Persist(SteadySeconds(), true);
+        if (!m_tracker.History().empty() || !m_tracker.Current().drops.empty()) {
+            for (const char* name : { "history", "current" }) {
+                const auto from = ConfigFile((std::string(name) + ".txt").c_str());
+                const std::string copy = std::string(name) + ".before_reset.txt";
+                std::error_code ec;
+                if (from.empty() || !std::filesystem::exists(from, ec)) continue;
+                std::filesystem::copy_file(from, ConfigFile(copy.c_str()), std::filesystem::copy_options::overwrite_existing, ec);
+                Saved(!ec, copy.c_str());
+                if (ec) return;
+            }
+        }
+        m_tracker.ClearHistory();
+        m_tracker.ResetCurrent();
+        m_toasts.clear();
+        m_hud.todayAt = 0;   // today's sums at once
+        LogLine("all statistics reset");
+        Persist(SteadySeconds(), true);
     }
 
     void ApplyTracked() { m_trackedSet.Assign(m_settings.tracked); }
@@ -893,6 +917,6 @@ extern "C" PLUGIN_API void DestroyPlugin(PluginSDK::Plugin* plugin) {
 POEFIXER_PLUGIN_INFO(
     "UniqueCounter",
     "Drop Counter",
-    "1.2.1",
+    "1.3.0",
     "Alex D.",
     "Counts the uniques and high-tier currency that drop on each map, even ones your loot filter hides, with prices, map history, statistics and charts.")

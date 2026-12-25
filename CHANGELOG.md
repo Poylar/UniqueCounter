@@ -1,9 +1,7 @@
-## 1.2.1
+## 1.3.0
 
-- Размер стака перечитывается, пока предмет лежит на земле: если он загрузился позже или вырос, счёт исправляется.
-- В журнал `config/events.log` попадают выросшие стаки и предметы, исчезнувшие до чтения.
+- Кнопка «Сбросить всю статистику» на странице статистики и в настройках, с подтверждением. Удаляет все карты и обнуляет текущую; настройки остаются. Перед сбросом копия данных сохраняется в `config` (`*.before_reset.txt`).
 
 ---
 
-- A pile's size is read again while it lies on the ground: one that arrives late or grows is counted in full.
-- `config/events.log` also records grown piles and items gone before they could be read.
+- "Reset all statistics" on the statistics page and in the settings, with a confirmation. It deletes every map and empties the current one; settings stay. A copy of the data is kept in `config` (`*.before_reset.txt`).

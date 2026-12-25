@@ -195,6 +195,8 @@ void StatsPage::Draw(const View& v, Actions& actions) {
     const char* periods[UC::kPeriodCount] = { I18n::Tr(kPeriodKeys[0]), I18n::Tr(kPeriodKeys[1]), I18n::Tr(kPeriodKeys[2]),
                                               I18n::Tr(kPeriodKeys[3]) };
     if (PluginUi::Combo("##statsPeriod", s.statsPeriod, periods, UC::kPeriodCount)) actions.settingsChanged = true;
+    ImGui::SameLine();
+    ResetAllButton(v, actions);
     const int64_t now = static_cast<int64_t>(std::time(nullptr));
     const std::vector<const UC::MapRun*> runs =
         UC::InPeriod(v.tracker->History(), UC::PeriodSince(s.statsPeriod, now, TodayStart(now)));

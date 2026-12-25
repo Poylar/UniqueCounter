@@ -1077,6 +1077,24 @@ static void TestPricesAndReset() {
     CHECK_EQ(s.Drops(), 1u);
 }
 
+static void TestResetEverything() {
+    Sim s;
+    s.Frame({ Div(1, 5, 5) });
+    s.Go("MapBluff", "h-map2");
+    s.Frame({ Div(2, 9, 9), Div(3, 9, 9) });
+    CHECK_EQ(s.t.History().size(), 1u);
+    s.t.ClearHistory();
+    s.t.ResetCurrent();
+    CHECK(s.t.History().empty());
+    s.Frame({ Div(2, 9, 9), Div(3, 9, 9) });   // still lying there: not counted again
+    CHECK_EQ(Divines(s), 0);
+    s.Frame({ Div(4, 9, 9) });
+    CHECK_EQ(Divines(s), 1);
+    s.t.ResetCurrent();
+    s.Go("MapCrypt", "h-map3");   // the emptied map leaves no row behind
+    CHECK(s.t.History().empty());
+}
+
 static void TestSaveThrottle() {
     SaveThrottle t;
     CHECK(!t.Due(0.0, false));   // nothing to write
@@ -1469,6 +1487,7 @@ int main() {
     TestHistoryGate();
     TestTimeCounts();
     TestPricesAndReset();
+    TestResetEverything();
     TestSaveThrottle();
     TestHistoryCap();
     TestSaveLoadV2();

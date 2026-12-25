@@ -1,5 +1,6 @@
 // UiCommon.cpp - formatting and colours shared by the views (Ui.h).
 #include "Ui.h"
+#include "../../../../POEFixer/imgui/IconsFontAwesome6.h"
 
 #include "../../../../POEFixer/plugin_sdk/PluginUi.h"
 
@@ -121,6 +122,19 @@ ImVec4 DropColor(const UC::Drop& d, const View& v) {
     if (!d.IsUnique()) return CurrencyColor();
     const UC::TierThresholds& th = v.settings ? v.settings->thresholds : UC::kDefaultThresholds;
     return TierColor(UC::TierOf(d.unitChaos, th, v.rates));
+}
+
+void ResetAllButton(const View& v, Actions& actions) {
+    const UC::UniqueTracker& t = *v.tracker;
+    const bool nothing = t.History().empty() && (!t.HasRun() || (t.Current().drops.empty() && t.Current().seconds < 1.0));
+    const std::string label = std::string(ICON_FA_TRASH_CAN "  ") + I18n::Tr("reset_all") + "###resetAll";
+    PluginUi::AlignRight(PluginUi::ButtonWidth(label.c_str()));
+    ImGui::BeginDisabled(nothing);
+    if (PluginUi::SubtleButton(label.c_str())) ImGui::OpenPopup("##confirmResetAll");
+    ImGui::EndDisabled();
+    PluginUi::Tip(I18n::Tr("reset_all_tip"));
+    const std::string text = I18n::TrF("reset_all_confirm", { { "count", Num("%d", static_cast<int>(t.History().size())) } });
+    if (PluginUi::ConfirmPopup("##confirmResetAll", text.c_str(), I18n::Tr("reset_all_yes"))) actions.resetAll = true;
 }
 
 bool LightTheme() {

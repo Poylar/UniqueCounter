@@ -101,7 +101,7 @@ struct View {
 struct Actions {
     bool settingsChanged = false;
     bool trackedChanged = false;
-    bool clearHistory = false;
+    bool resetAll = false;       // every map, the current one's finds and time included
     bool resetCurrent = false;
     bool testToast = false;
 };
@@ -119,6 +119,9 @@ std::string FormatDate(int64_t unix);                   // local "23.12 14:05"
 int64_t TodayStart(int64_t now);                        // the local midnight
 std::string AreaName(const std::string& areaId);        // the zone catalog's name, else the id
 std::string DropName(const UC::Drop& d);                // its name, else the shown name, else the base
+
+// The right-aligned "reset all statistics" button with its confirmation.
+void ResetAllButton(const View& v, Actions& actions);
 
 // ---- Colours ----------------------------------------------------------------------------
 

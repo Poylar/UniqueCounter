@@ -231,14 +231,7 @@ void DataCard(View& v, Actions& a) {
     Heading(ICON_FA_DATABASE, I18n::Tr("settings_data"));
     Hint(I18n::Tr("settings_data_hint"));
     a.settingsChanged |= Check(I18n::Tr("settings_write_log"), "writeLog", &v.settings->writeLog, I18n::Tr("settings_write_log_tip"));
-    const std::string clearLabel = std::string(ICON_FA_TRASH_CAN "  ") + I18n::Tr("settings_clear_history") + "###clearHistory";
-    AlignRight(ButtonWidth(clearLabel.c_str()));
-    ImGui::BeginDisabled(v.tracker->History().empty());
-    if (SubtleButton(clearLabel.c_str())) ImGui::OpenPopup("##confirmClearHistory");
-    ImGui::EndDisabled();
-    Tip(I18n::Tr("settings_clear_history_tip"));
-    if (ConfirmPopup("##confirmClearHistory", I18n::Tr("settings_clear_history_confirm"), I18n::Tr("settings_clear")))
-        a.clearHistory = true;
+    ResetAllButton(v, a);
     EndCard();
 }
 
