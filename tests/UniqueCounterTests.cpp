@@ -1326,6 +1326,16 @@ static void TestCurrencyList() {
     CHECK(FindListed(list, { "chaos orb" }) == &list[0]);
     CHECK(FindListed(list, { "Perfect Chaos Orb", "" }) == nullptr);
     CHECK(FindListed({ { "" } }, { "" }) == nullptr);
+    {   // a line with the base type, as a player typed it (2026-12-30)
+        const std::vector<Listed> u = { { "The Wanderer Leather Vest" }, { "Andvarius Gold Ring" }, { "Headhunter,\xC2\xA0Heavy Belt" }, { "" }, { "Headhunter" } };
+        CHECK(FindListedUnique(u, { "Andvarius", "" }) == &u[1]);
+        CHECK(FindListedUnique(u, { "", "The Wanderer" }) == &u[0]);
+        CHECK(FindListedUnique(u, { "Headhunter" }) == &u[4]);   // the exact line first
+        CHECK(FindListedUnique({ u[2] }, { "Headhunter" }) != nullptr);
+        CHECK(FindListedUnique(u, { "Head" }) == nullptr);
+        CHECK(FindListedUnique(u, { "Gold Ring" }) == nullptr);
+        CHECK(FindListedUnique(u, { "", "" }) == nullptr);
+    }
     const auto read = [](const std::string& text) {
         ListsReader r;
         for (size_t at = 0; at < text.size();) {

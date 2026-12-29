@@ -86,6 +86,27 @@ inline const Listed* FindListed(const std::vector<Listed>& list, std::initialize
     return nullptr;
 }
 
+// The same for a unique, whose line may also carry its base type, as sites and the game copy it:
+// "Andvarius Gold Ring". The base may be in another language than the game's, so only the name in
+// front is compared. The exact name wins.
+inline const Listed* FindListedUnique(const std::vector<Listed>& list, std::initializer_list<std::string> names) {
+    if (const Listed* exact = FindListed(list, names)) return exact;
+    const auto plain = [](std::string s) {   // copied text may bring no-break spaces and commas
+        for (size_t at; (at = s.find("\xC2\xA0")) != std::string::npos;) s.replace(at, 2, " ");
+        return LowerAscii(Trim(s));
+    };
+    for (const std::string& raw : names) {
+        const std::string name = plain(raw);
+        if (name.empty()) continue;
+        for (const Listed& l : list) {
+            const std::string line = plain(l.name);
+            if (line.compare(0, name.size(), name) != 0) continue;
+            if (line.size() == name.size() || std::string(" ,(\t").find(line[name.size()]) != std::string::npos) return &l;
+        }
+    }
+    return nullptr;
+}
+
 // Both lists in settings.txt: a line per name, then its options.
 struct Lists {
     std::vector<Listed> tracked, uniques;

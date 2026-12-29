@@ -179,7 +179,7 @@ inline constexpr PluginSDK::I18n::Entry kPluginLangEn[] = {
     { "settings_wanted_add_tip", "Adds a line: type the unique's English name." },
     { "settings_wanted_help", "Type the uniques you want to hear about. Such a unique is shown whatever the notification tiers say, and plays its sound. All other uniques still count." },
     { "settings_wanted_hint", "Unique's English name, e.g. Headhunter" },
-    { "settings_wanted_note", "The whole name, case does not matter. Unidentified uniques are recognised by their art." },
+    { "settings_wanted_note", "The whole name, with or without the base type: Andvarius or Andvarius Gold Ring. Case does not matter. Unidentified uniques are recognised by their art." },
     { "settings_window", "Window" },
     { "settings_window_opacity", "Background opacity" },
     { "settings_window_opacity_tip", "At 0 only the text is left, at 100 the background is solid." },

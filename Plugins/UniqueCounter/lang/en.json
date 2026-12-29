@@ -216,7 +216,7 @@
   "settings_wanted_help": "Type the uniques you want to hear about. Such a unique is shown whatever the notification tiers say, and plays its sound. All other uniques still count.",
   "settings_wanted_hint": "Unique's English name, e.g. Headhunter",
   "settings_wanted_add_tip": "Adds a line: type the unique's English name.",
-  "settings_wanted_note": "The whole name, case does not matter. Unidentified uniques are recognised by their art.",
+  "settings_wanted_note": "The whole name, with or without the base type: Andvarius or Andvarius Gold Ring. Case does not matter. Unidentified uniques are recognised by their art.",
   "settings_sounds": "Sounds",
   "settings_sound_volume": "Volume",
   "settings_sound_volume_tip": "Of the plugin's sounds. 0: silent.",

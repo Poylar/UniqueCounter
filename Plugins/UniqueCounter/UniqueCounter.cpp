@@ -648,8 +648,8 @@ private:
     // The line of a list the drop is on: what to do about it.
     const UC::Listed* ListedOf(const UC::Drop& d) const {
         if (d.IsUnique()) {   // also when it was typed into the currency's list
-            const UC::Listed* l = UC::FindListed(m_settings.uniques, { d.name, d.shown });
-            return l ? l : UC::FindListed(m_settings.tracked, { d.name, d.shown });
+            const UC::Listed* l = UC::FindListedUnique(m_settings.uniques, { d.name, d.shown });
+            return l ? l : UC::FindListedUnique(m_settings.tracked, { d.name, d.shown });
         }
         return UC::FindListed(m_settings.tracked, { d.name, UC::SeedName(d.path), d.base });
     }
@@ -971,6 +971,6 @@ extern "C" PLUGIN_API void DestroyPlugin(PluginSDK::Plugin* plugin) {
 POEFIXER_PLUGIN_INFO(
     "UniqueCounter",
     "Drop Counter",
-    "1.4.1",
+    "1.4.2",
     "Alex D.",
     "Counts the uniques and high-tier currency that drop on each map, even ones your loot filter hides, with prices, map history, statistics and charts.")

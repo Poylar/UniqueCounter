@@ -20,7 +20,7 @@ int main(int, char** argv) {
     std::filesystem::remove_all(dir, ec);
     std::filesystem::create_directories(dir / "config" / "sounds", ec);
     { std::ofstream o(dir / "config" / "sounds" / "bad.mp3"); o << "no music"; }
-    { std::ofstream o(dir / "config" / "settings.txt"); o << "SoundVolume=5\nNotify=0\nNotifyMinTier=3\nTrackedSaved=2\nTrack=Hinekora's Lock\nItemShow=1\nItemSound=chime.wav\nTrack=Chaos Orb\nItemShow=0\nItemSound=\nTrack=Kalandra's Touch\nItemShow=1\nItemSound=bell.wav\nUnique= andvarius \nItemShow=1\nItemSound=chime.wav\nUnique=Headhunter\nItemShow=1\nItemSound=bad.mp3\n"; }
+    { std::ofstream o(dir / "config" / "settings.txt"); o << "SoundVolume=5\nNotify=0\nNotifyMinTier=3\nTrackedSaved=2\nTrack=Hinekora's Lock\nItemShow=1\nItemSound=chime.wav\nTrack=Chaos Orb\nItemShow=0\nItemSound=\nTrack=Kalandra's Touch\nItemShow=1\nItemSound=bell.wav\nUnique= andvarius \nItemShow=1\nItemSound=chime.wav\nUnique=Headhunter Heavy Belt\nItemShow=1\nItemSound=bad.mp3\n"; }
     const auto add = [](const char* e, const char* b, const wchar_t* p, int r, float c) { g_items.push_back(std::make_unique<Item>(Item{ e, b, p, r, c, 100u + static_cast<uint32_t>(g_items.size()) })); };
     add("Andvarius", "Gold Ring", L"Metadata/Items/Rings/FourRing1", 3, 34.0f);
     add("Chaos Orb", "Chaos Orb", L"Metadata/Items/Currency/CurrencyRerollRare", 0, 1.0f);
