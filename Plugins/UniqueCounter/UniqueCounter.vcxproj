@@ -83,6 +83,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="UniqueCounter.cpp" />
+    <ClCompile Include="src\Sound.cpp" />
     <ClCompile Include="src\UniqueTracker.cpp" />
     <ClCompile Include="src\ui\Hud.cpp" />
     <ClCompile Include="src\ui\IconCache.cpp" />
@@ -102,6 +103,7 @@
     <ClInclude Include="..\..\POEFixer\plugin_sdk\PluginUi.h" />
     <ClInclude Include="..\..\POEFixer\imgui\stb_image.h" />
     <ClInclude Include="src\Currency.h" />
+    <ClInclude Include="src\Sound.h" />
     <ClInclude Include="src\ItemResolver.h" />
     <ClInclude Include="src\ui\IconCache.h" />
     <ClInclude Include="src\ui\Ui.h" />

@@ -1297,15 +1297,15 @@ static void TestCurrencyList() {
     CHECK(std::string(SeedName(kDivinePath)) == "Divine Orb");
     CHECK(std::string(SeedName("Metadata/Items/Currency/CurrencyAddSkillGemSocket5")) == "Perfect Jeweller's Orb");
     CHECK(std::string(SeedName(kRing)).empty());
-    const std::vector<std::string> d = DefaultTracked();
-    CHECK_EQ(d.size(), 5u);
+    const std::vector<Listed> d = DefaultTracked();
+    CHECK_EQ(d.size(), 7u);
     TrackedSet set;
     set.Assign(d);
     CHECK(set.Contains("divine orb"));
     CHECK(set.Contains("  Chaos Orb "));
     CHECK(!set.Contains("Exalted Orb"));
     CHECK(!set.Contains(""));
-    set.Assign({ " ", "Mirror of Kalandra" });
+    set.Assign({ { " " }, { "Mirror of Kalandra" } });
     CHECK_EQ(set.Size(), 1u);
 
     // Tracking a stackable: the host's name decides once it named the path; before that the
@@ -1319,6 +1319,38 @@ static void TestCurrencyList() {
     CHECK(IsTrackedStackable(def, "Divine Orb", true, kDivinePath, "x"));
     // A wrong seed path: the host names it something else, and that decides.
     CHECK(!IsTrackedStackable(def, "Orb of Alchemy", true, kDivinePath, "Divine Orb"));
+
+    // The lists: a line each with its own notification and sound.
+    const std::vector<Listed> list = { { "Chaos Orb", false, "" }, { " hinekora's LOCK ", true, "my.mp3" } };
+    CHECK(FindListed(list, { "", "Hinekora's Lock" }) == &list[1]);
+    CHECK(FindListed(list, { "chaos orb" }) == &list[0]);
+    CHECK(FindListed(list, { "Perfect Chaos Orb", "" }) == nullptr);
+    CHECK(FindListed({ { "" } }, { "" }) == nullptr);
+    const auto read = [](const std::string& text) {
+        ListsReader r;
+        for (size_t at = 0; at < text.size();) {
+            const size_t end = text.find('\n', at), eq = text.find('=', at);
+            r.Line(text.substr(at, eq - at), text.substr(eq + 1, end - eq - 1));
+            at = end + 1;
+        }
+        return r.Take();
+    };
+    const Lists back = read(ListsText({ list, { { "Headhunter", true, "a=b.wav" }, { "", false, "" } } }));
+    CHECK_EQ(back.tracked.size(), 2u);
+    CHECK(!back.tracked[0].show && back.tracked[0].sound.empty());
+    CHECK(back.tracked[1].show && back.tracked[1].sound == "my.mp3");
+    CHECK_EQ(back.uniques.size(), 2u);
+    CHECK(back.uniques[0].name == "Headhunter" && back.uniques[0].sound == "a=b.wav" && !back.uniques[1].show);
+    // 1.3.0's file: its one switch goes to every line, the rarest currency comes once, with a sound.
+    const Lists old = read("NotifyStackables=0\nTrackedSaved=1\nTrack=Divine Orb\nTrack=mirror of kalandra\n");
+    CHECK_EQ(old.tracked.size(), 3u);
+    CHECK(old.tracked[0].name == "Hinekora's Lock" && old.tracked[0].show && old.tracked[0].sound == kDefaultSound);
+    CHECK(old.tracked[1].name == "Divine Orb" && !old.tracked[1].show && old.tracked[1].sound.empty());
+    CHECK(old.tracked[2].sound == kDefaultSound);
+    CHECK_EQ(read(ListsText({ old.tracked, {} })).tracked.size(), 3u);
+    CHECK_EQ(read("TrackedSaved=1\n").tracked.size(), 0u);   // an emptied list stays empty
+    CHECK_EQ(read("TrackedSaved=2\nItemShow=0\n").tracked.size(), 0u);
+    CHECK_EQ(read("").tracked.size(), 7u);
 }
 
 static void TestTiers() {

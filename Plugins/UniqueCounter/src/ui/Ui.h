@@ -51,10 +51,12 @@ struct Settings {
     UC::TierThresholds thresholds = UC::kDefaultThresholds;
     bool notify = true;          // uniques
     int notifyMinTier = 0;
-    bool notifyStackables = true;
     float notifySeconds = 8.0f;
     int notifyPercent = 18;      // the notifications' top, in % of the game window height
-    std::vector<std::string> tracked = UC::DefaultTracked();
+    std::vector<UC::Listed> tracked = UC::DefaultTracked();
+    std::vector<UC::Listed> uniques;   // the player waits for these: always shown, with a sound
+    int soundVolume = 70;
+    bool hudReset = true;              // the small reset button of the HUD
     int statsPeriod = UC::kPeriodToday;
 };
 
@@ -66,6 +68,7 @@ struct Toast {
     int tier = UC::kTierUnpriced;
     std::string name, base, price, iconName;
     int stack = 1;
+    bool sounded = false;        // its line of a list was looked up
 };
 
 // What the diagnostics show, filled by the plugin each scan.
@@ -93,6 +96,7 @@ struct View {
     UC::Rates rates;
     const Diag* diag = nullptr;
     IconCache* icons = nullptr;   // nullptr or not loaded: text only
+    const std::vector<std::string>* sounds = nullptr;   // the files of config/sounds
     bool hostCompatible = true;
     bool attached = false;
 };
@@ -104,6 +108,8 @@ struct Actions {
     bool resetAll = false;       // every map, the current one's finds and time included
     bool resetCurrent = false;
     bool testToast = false;
+    std::string playSound;       // to hear it
+    bool openSounds = false;     // the folder in Explorer
 };
 
 // ---- Formatting ----------------------------------------------------------------------------
@@ -158,6 +164,8 @@ struct HudState {
     int64_t todayAt = 0;                              // today's sums, computed once a second
     int todayMaps = 0, todayUniques = 0;
     double todaySeconds = 0.0, todayValue = 0.0;
+    bool asking = false;                              // the reset's question is open
+    bool askingAll = false;                           // and asks once more about everything
 };
 // The HUD window. movable: the menu is open, the mouse drags it (else clicks go through).
 void DrawHudWindow(const View& v, bool movable, HudState& state, Actions& actions);

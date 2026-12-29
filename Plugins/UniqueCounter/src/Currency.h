@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <initializer_list>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -41,12 +43,6 @@ inline const char* SeedName(const std::string& path) {
     return "";
 }
 
-// The default tracked list, in display order.
-inline std::vector<std::string> DefaultTracked() {
-    std::vector<std::string> out;
-    for (const KnownItem& k : kKnownCurrency) out.emplace_back(k.name);
-    return out;
-}
 
 inline std::string LowerAscii(const std::string& s) {
     std::string out = s;
@@ -62,13 +58,94 @@ inline std::string Trim(const std::string& s) {
     return s.substr(a, b - a + 1);
 }
 
+// One line of a list in the settings: a tracked stackable, or a unique the player waits for.
+struct Listed {
+    std::string name;
+    bool show = true;    // a notification at the top of the game
+    std::string sound;   // a file of config/sounds, "" none
+};
+inline constexpr const char* kDefaultSound = "chime.wav";
+inline constexpr const char* kRarest[] = { "Mirror of Kalandra", "Hinekora's Lock" };   // with a sound by default
+
+// The default tracked list, in display order.
+inline std::vector<Listed> DefaultTracked() {
+    std::vector<Listed> out;
+    for (const char* name : kRarest) out.push_back({ name, true, kDefaultSound });
+    for (const KnownItem& k : kKnownCurrency) out.push_back({ k.name, true, "" });
+    return out;
+}
+
+// The line of a list with one of these names (any case), nullptr for none.
+inline const Listed* FindListed(const std::vector<Listed>& list, std::initializer_list<std::string> names) {
+    for (const std::string& raw : names) {
+        const std::string name = LowerAscii(Trim(raw));
+        if (name.empty()) continue;
+        for (const Listed& l : list)
+            if (LowerAscii(Trim(l.name)) == name) return &l;
+    }
+    return nullptr;
+}
+
+// Both lists in settings.txt: a line per name, then its options.
+struct Lists {
+    std::vector<Listed> tracked, uniques;
+};
+inline std::string ListsText(const Lists& l) {
+    std::string out = "TrackedSaved=2\n";
+    const auto add = [&out](const char* key, const std::vector<Listed>& list) {
+        for (const Listed& e : list)
+            out += std::string(key) + "=" + e.name + "\nItemShow=" + (e.show ? "1" : "0") + "\nItemSound=" + e.sound + "\n";
+    };
+    add("Track", l.tracked);
+    add("Unique", l.uniques);
+    return out;
+}
+class ListsReader {
+public:
+    // Whether the line belongs to the lists.
+    bool Line(const std::string& key, const std::string& val) {
+        if (key == "TrackedSaved") m_version = val == "1" ? 1 : val == "2" ? 2 : 0;
+        else if (key == "NotifyStackables") m_showOld = val == "1";   // before 1.4.0: one switch for all
+        else if (key == "Track") { m_lists.tracked.push_back({ val, true, "" }); m_last = &m_lists.tracked; }
+        else if (key == "Unique") { m_lists.uniques.push_back({ val, true, "" }); m_last = &m_lists.uniques; }
+        else if (key == "ItemShow") { if (m_last) m_last->back().show = val == "1"; }
+        else if (key == "ItemSound") { if (m_last) m_last->back().sound = val; }
+        else return false;
+        return true;
+    }
+    // An emptied list stays empty; a list of an older version gets the rarest currency once.
+    Lists Take() {
+        if (m_version == 0) m_lists.tracked = DefaultTracked();
+        if (m_version == 1) {
+            for (Listed& l : m_lists.tracked) l.show = m_showOld;
+            if (!m_lists.tracked.empty()) {
+                size_t at = 0;
+                for (const char* name : kRarest) {
+                    if (const Listed* has = FindListed(m_lists.tracked, { name })) {
+                        m_lists.tracked[static_cast<size_t>(has - m_lists.tracked.data())].sound = kDefaultSound;
+                        continue;
+                    }
+                    m_lists.tracked.insert(m_lists.tracked.begin() + static_cast<std::ptrdiff_t>(at++), Listed{ name, true, kDefaultSound });
+                }
+            }
+        }
+        return m_lists;
+    }
+
+private:
+    Lists m_lists;
+    std::vector<Listed>* m_last = nullptr;
+    int m_version = 0;
+    bool m_showOld = true;
+};
+
 // The tracked names (English, any case), looked up case-insensitively.
 class TrackedSet {
 public:
-    void Assign(const std::vector<std::string>& names) {
+    void Assign(const std::vector<Listed>& list) {
         m_set.clear();
-        for (const std::string& n : names) {
-            const std::string t = Trim(n);
+        for (const Listed& l : list) {
+            const std::string t = Trim(l.name);
             if (!t.empty()) m_set.insert(LowerAscii(t));
         }
     }

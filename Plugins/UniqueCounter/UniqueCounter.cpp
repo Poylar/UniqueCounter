@@ -31,6 +31,7 @@
 
 #include "src/Currency.h"
 #include "src/ItemResolver.h"
+#include "src/Sound.h"
 #include "src/Text.h"
 #include "src/Tiers.h"
 #include "src/UniqueTracker.h"
@@ -51,6 +52,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+
 namespace I18n = PluginSDK::I18n;
 namespace UC = UniqueCounter;
 
@@ -68,6 +72,8 @@ constexpr uintmax_t kLogMaxBytes = 512 * 1024; // events.log is then kept as eve
 constexpr size_t kEventsShown = 40;
 constexpr double kPeriodicSaveSec = 30.0;      // the current map's time is written at least this often
 constexpr double kToastWaitSec = 1.5;          // a new drop waits this long for its name / price
+constexpr double kNameWaitSec = 30.0;          // a unique without a name yet may still be one of the list
+constexpr double kSoundsEverySec = 2.0;        // the sounds folder is listed this often on the page
 constexpr double kUnreadableWarnSec = 5.0;     // items on the ground, none readable: warn
 constexpr double kModsEverySec = 2.0;          // the area's modifiers are read this often
 constexpr double kPathsSaveSec = 10.0;         // the learned path names are written at most this often
@@ -191,6 +197,7 @@ public:
     void OnEnable(bool /*isGameAttached*/) override {
         LoadSettings();
         ApplyTracked();
+        m_sounds.SetFolder(ConfigFile("sounds"));
         m_tracker.SetIgnoreOwnDrops(m_settings.ignoreOwnDrops);
         m_resolver.SetReadBudget(&SteadySeconds, kReadSecPerScan);
         BindImGui();
@@ -217,6 +224,7 @@ public:
     void OnDisable() override {
         m_tracker.ResetContinuity();
         m_toasts.clear();
+        m_sounds.Stop();
         SaveState();
         SavePaths();
         FlushLog();
@@ -249,7 +257,12 @@ public:
         BindImGui();   // the menu's context
         m_pageDrawnAt = SteadySeconds();
         m_icons.BeginFrame();
+        if (m_pageDrawnAt - m_soundsListedAt > kSoundsEverySec) {
+            m_soundsListedAt = m_pageDrawnAt;
+            m_soundFiles = m_sounds.List();
+        }
         UcUi::View v = MakeView();
+        v.sounds = &m_soundFiles;
         UcUi::Actions actions;
         if (ImGui::BeginTabBar("##ucPage")) {
             if (ImGui::BeginTabItem(I18n::TrId("page_statistics"))) {
@@ -301,6 +314,8 @@ private:
             m_toasts.clear();
         }
         if (a.testToast) PushTestToast();
+        if (!a.playSound.empty()) m_sounds.Play(a.playSound, m_settings.soundVolume);
+        if (a.openSounds) ::ShellExecuteW(nullptr, L"open", m_sounds.Folder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         if (a.resetCurrent) Persist(SteadySeconds(), true);
     }
 
@@ -387,7 +402,7 @@ private:
 
         for (uint64_t serial : m_tracker.TakeNewDrops()) {
             const UC::Drop* d = m_tracker.FindDrop(serial);
-            if (!d || !(d->IsUnique() ? m_settings.notify : m_settings.notifyStackables)) continue;
+            if (!d || (d->IsUnique() && !m_settings.notify && m_settings.uniques.empty())) continue;
             UcUi::Toast t;
             t.serial = serial;
             t.seenAt = now;
@@ -623,12 +638,28 @@ private:
 
     // ---- Notifications ----------------------------------------------------------
 
+    // The line of a list the drop is on: what to do about it.
+    const UC::Listed* ListedOf(const UC::Drop& d) const {
+        if (d.IsUnique()) return UC::FindListed(m_settings.uniques, { d.name, d.shown });
+        return UC::FindListed(m_settings.tracked, { d.name, UC::SeedName(d.path), d.base });
+    }
+    // Its sound, once a drop, as soon as its name is known.
+    const UC::Listed* Sound(UcUi::Toast& t, const UC::Drop& d) {
+        const UC::Listed* l = ListedOf(d);
+        if (l && !t.sounded) {
+            t.sounded = true;
+            m_sounds.Play(l->sound, m_settings.soundVolume);
+        }
+        return l;
+    }
+
     void UpdateToasts(double now) {
         const UcUi::View v = MakeView();
         for (auto it = m_toasts.begin(); it != m_toasts.end();) {
             UcUi::Toast& t = *it;
             if (t.shownAt >= 0.0) {
                 const UC::Drop* shown = m_tracker.FindDrop(t.serial);
+                if (shown && t.serial != 0 && !t.sounded && Sound(t, *shown)) t.name = UcUi::DropName(*shown);   // named only now
                 if (shown && shown->stack > t.stack) {   // the pile grew: shown anew with its size
                     t.stack = shown->stack;
                     t.price = shown->Value() > 0.0 ? UcUi::FormatValue(shown->Value(), v) : std::string();
@@ -649,9 +680,15 @@ private:
                 ++it;
                 continue;
             }
+            const UC::Listed* listed = Sound(t, *d);
             const int tier = d->IsUnique() ? UC::TierOf(d->unitChaos, m_settings.thresholds, m_rates) : UC::kTierUnpriced;
-            if (d->IsUnique() && !UC::TierPasses(tier, m_settings.notifyMinTier)) {
-                it = m_toasts.erase(it);
+            const bool show = listed ? listed->show
+                                     : d->IsUnique() && m_settings.notify && UC::TierPasses(tier, m_settings.notifyMinTier);
+            if (!show) {
+                const bool wait = d->IsUnique() && d->PriceName().empty() && !m_settings.uniques.empty() &&
+                                  now - t.seenAt < kNameWaitSec;
+                if (wait) ++it;
+                else it = m_toasts.erase(it);
                 continue;
             }
             t.shownAt = now;
@@ -800,12 +837,12 @@ private:
         }
         out << "Notify=" << (s.notify ? 1 : 0) << "\n";
         out << "NotifyMinTier=" << s.notifyMinTier << "\n";
-        out << "NotifyStackables=" << (s.notifyStackables ? 1 : 0) << "\n";
+        out << "SoundVolume=" << s.soundVolume << "\n";
+        out << "HudReset=" << (s.hudReset ? 1 : 0) << "\n";
         out << "NotifySeconds=" << FloatText(s.notifySeconds) << "\n";
         out << "NotifyPosition=" << s.notifyPercent << "\n";
         out << "StatsPeriod=" << s.statsPeriod << "\n";
-        out << "TrackedSaved=1\n";
-        for (const std::string& name : s.tracked) out << "Track=" << name << "\n";
+        out << UC::ListsText({ s.tracked, s.uniques });
     }
 
     void LoadSettings() {
@@ -814,8 +851,7 @@ private:
         std::ifstream in(file, std::ios::binary);
         if (!in.is_open()) return;
         UcUi::Settings& s = m_settings;
-        std::vector<std::string> tracked;
-        bool trackedSaved = false;
+        UC::ListsReader lists;
         std::string line;
         while (std::getline(in, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -825,12 +861,12 @@ private:
             const std::string val = line.substr(eq + 1);
             int i = 0;
             float f = 0.0f;
+            if (lists.Line(key, val)) continue;
             if (key == "ShowWindow") s.showWindow = (val == "1");
             else if (key == "ShowIcons") s.showIcons = (val == "1");
             else if (key == "Notify") s.notify = (val == "1");
-            else if (key == "NotifyStackables") s.notifyStackables = (val == "1");
-            else if (key == "TrackedSaved") trackedSaved = (val == "1");
-            else if (key == "Track") tracked.push_back(val);
+            else if (key == "HudReset") s.hudReset = (val == "1");
+            else if (key == "SoundVolume" && ParseInt(val, i)) s.soundVolume = std::clamp(i, 0, 100);
             else if (key == "Locked") s.locked = (val == "1");
             else if (key == "HideOnHover") s.hideOnHover = (val == "1");
             else if (key == "HudPerHour") s.hudPerHour = (val == "1");
@@ -857,7 +893,9 @@ private:
                 }
             }
         }
-        if (trackedSaved) s.tracked = tracked;   // an emptied list stays empty
+        UC::Lists read = lists.Take();
+        s.tracked = std::move(read.tracked);
+        s.uniques = std::move(read.uniques);
     }
 
     // ---- State ------------------------------------------------------------------
@@ -870,6 +908,9 @@ private:
     UcUi::IconCache m_icons;
     UcUi::StatsPage m_statsPage;
     UcUi::HudState m_hud;
+    UC::SoundPlayer m_sounds;
+    std::vector<std::string> m_soundFiles;
+    double m_soundsListedAt = -1e9;
     double m_pageDrawnAt = -1e9;
     double m_scanEvery = kScanEverySec;
     double m_scanCost = 0.0;
@@ -917,6 +958,6 @@ extern "C" PLUGIN_API void DestroyPlugin(PluginSDK::Plugin* plugin) {
 POEFIXER_PLUGIN_INFO(
     "UniqueCounter",
     "Drop Counter",
-    "1.3.0",
+    "1.4.0",
     "Alex D.",
     "Counts the uniques and high-tier currency that drop on each map, even ones your loot filter hides, with prices, map history, statistics and charts.")

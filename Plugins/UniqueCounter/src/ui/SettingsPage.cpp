@@ -6,6 +6,7 @@
 #include "../../../../POEFixer/plugin_sdk/PluginUi.h"
 
 #include <algorithm>
+#include <cfloat>
 
 namespace UcUi {
 
@@ -101,8 +102,80 @@ void ContentCard(View& v, Actions& a) {
     Tip(I18n::Tr("settings_value_unit_tip"));
     a.settingsChanged |= Check(I18n::Tr("settings_hud_per_hour"), "hudPerHour", &s.hudPerHour);
     a.settingsChanged |= Check(I18n::Tr("settings_hud_today"), "hudToday", &s.hudToday, I18n::Tr("settings_hud_today_tip"));
+    a.settingsChanged |= Check(I18n::Tr("settings_hud_reset"), "hudReset", &s.hudReset, I18n::Tr("settings_hud_reset_tip"));
     a.settingsChanged |= Check(I18n::Tr("settings_show_icons"), "showIcons", &s.showIcons, I18n::Tr("settings_show_icons_tip"));
     EndCard();
+}
+
+// A list's table: name | shown | sound | heard, removed.
+bool ListTable(View& v, Actions& a, std::vector<UC::Listed>& list, const char* id, const char* hint, bool uniques) {
+    using namespace PluginUi;
+    bool changed = false;
+    if (list.empty()) return false;
+    size_t gone = list.size();
+    const float em = ImGui::GetFontSize();
+    if (!ImGui::BeginTable(id, 4, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoSavedSettings)) return false;
+    ImGui::TableSetupColumn(I18n::TrId("settings_list_name"), ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(I18n::TrId("settings_list_show"));
+    ImGui::TableSetupColumn(I18n::TrId("settings_list_sound"), ImGuiTableColumnFlags_WidthFixed, em * 8.5f);
+    ImGui::TableSetupColumn("##buttons");
+    ImGui::TableHeadersRow();
+    for (size_t i = 0; i < list.size(); ++i) {
+        UC::Listed& l = list[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        const float icon = ImGui::GetFrameHeight();
+        if (Icon(v, uniques ? UC::Trim(l.name) : IconNameFor(v, l.name), icon)) ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (InputString("##name", I18n::Tr(hint), l.name)) {
+            // A copied name may bring a typographic apostrophe.
+            for (size_t at; (at = l.name.find("\xE2\x80\x99")) != std::string::npos;) l.name.replace(at, 3, "'");
+            for (char& c : l.name) if (c == '\r' || c == '\n') c = ' ';
+            changed = true;
+        }
+        ImGui::TableNextColumn();
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (std::max)(0.0f, (ImGui::GetContentRegionAvail().x - icon) * 0.5f));
+        changed |= ImGui::Checkbox("##show", &l.show);
+        Tip(I18n::Tr("settings_list_show_tip"));
+        ImGui::TableNextColumn();
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        const bool missing = !l.sound.empty() && v.sounds &&
+                             std::find(v.sounds->begin(), v.sounds->end(), l.sound) == v.sounds->end();
+        if (missing) ImGui::PushStyleColor(ImGuiCol_Text, Colors().Warning);
+        const bool open = ImGui::BeginCombo("##sound", l.sound.empty() ? I18n::Tr("settings_sound_none") : l.sound.c_str());
+        if (missing) ImGui::PopStyleColor();
+        if (open) {
+            if (ImGui::Selectable(I18n::TrId("settings_sound_none"), l.sound.empty())) {
+                l.sound.clear();
+                changed = true;
+            }
+            if (v.sounds)
+                for (const std::string& file : *v.sounds)
+                    if (ImGui::Selectable(file.c_str(), file == l.sound)) {
+                        l.sound = file;
+                        a.playSound = file;   // heard at once
+                        changed = true;
+                    }
+            ImGui::EndCombo();
+        }
+        Tip(missing ? I18n::Tr("settings_sound_missing") : I18n::Tr("settings_sound_tip"));
+        ImGui::TableNextColumn();
+        ImGui::BeginDisabled(l.sound.empty());
+        if (SubtleButton(ICON_FA_PLAY)) a.playSound = l.sound;
+        ImGui::EndDisabled();
+        Tip(I18n::Tr("settings_sound_play_tip"));
+        ImGui::SameLine();
+        if (SubtleButton(ICON_FA_XMARK)) gone = i;
+        Tip(I18n::Tr("settings_tracked_remove_tip"));
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+    if (gone < list.size()) {
+        list.erase(list.begin() + static_cast<std::ptrdiff_t>(gone));
+        changed = true;
+    }
+    return changed;
 }
 
 void TrackedCard(View& v, Actions& a) {
@@ -110,38 +183,13 @@ void TrackedCard(View& v, Actions& a) {
     Settings& s = *v.settings;
     BeginCard("##ucTracked");
     Heading(ICON_FA_COINS, I18n::Tr("settings_tracked"), I18n::Tr("settings_tracked_help"));
-    a.settingsChanged |= Check(I18n::Tr("settings_notify_stackables"), "notifyStackables", &s.notifyStackables,
-                               I18n::Tr("settings_notify_stackables_tip"));
     a.settingsChanged |= Check(I18n::Tr("settings_ignore_own"), "ignoreOwn", &s.ignoreOwnDrops, I18n::Tr("settings_ignore_own_tip"));
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float removeW = ButtonWidth(ICON_FA_XMARK);
-    const float icon = ImGui::GetFrameHeight();
-    for (size_t i = 0; i < s.tracked.size(); ++i) {
-        ImGui::PushID(static_cast<int>(i));
-        if (Icon(v, IconNameFor(v, s.tracked[i]), icon)) ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
-        ImGui::SetNextItemWidth((std::max)(ImGui::GetFontSize() * 8.0f,
-                                           ImGui::GetContentRegionAvail().x - removeW - style.ItemSpacing.x));
-        if (InputString("##name", I18n::Tr("settings_tracked_hint"), s.tracked[i])) {
-            a.settingsChanged = true;
-            a.trackedChanged = true;
-        }
-        ImGui::SameLine();
-        const bool remove = SubtleButton(ICON_FA_XMARK);
-        Tip(I18n::Tr("settings_tracked_remove_tip"));
-        ImGui::PopID();
-        if (remove) {
-            s.tracked.erase(s.tracked.begin() + static_cast<std::ptrdiff_t>(i));
-            a.settingsChanged = true;
-            a.trackedChanged = true;
-            break;
-        }
-    }
+    if (ListTable(v, a, s.tracked, "##tracked", I18n::Key("settings_tracked_hint"), false)) a.settingsChanged = a.trackedChanged = true;
     if (s.tracked.empty()) ImGui::TextDisabled("%s", I18n::Tr("settings_tracked_empty"));
     const std::string addLabel = std::string(ICON_FA_PLUS "  ") + I18n::Tr("settings_tracked_add") + "###trackedAdd";
     if (SubtleButton(addLabel.c_str())) {
         s.tracked.emplace_back();
-        a.settingsChanged = true;
-        a.trackedChanged = true;
+        a.settingsChanged = a.trackedChanged = true;
     }
     Tip(I18n::Tr("settings_tracked_add_tip"));
     const std::string resetLabel = std::string(ICON_FA_ROTATE_LEFT "  ") + I18n::Tr("settings_tracked_reset") + "###trackedReset";
@@ -149,11 +197,42 @@ void TrackedCard(View& v, Actions& a) {
     AlignRight(ButtonWidth(resetLabel.c_str()));
     if (SubtleButton(resetLabel.c_str())) {
         s.tracked = UC::DefaultTracked();
-        a.settingsChanged = true;
-        a.trackedChanged = true;
+        a.settingsChanged = a.trackedChanged = true;
     }
     Tip(I18n::Tr("settings_tracked_reset_tip"));
     Hint(I18n::Tr("settings_tracked_note"));
+    EndCard();
+}
+
+// The uniques the player waits for.
+void WantedCard(View& v, Actions& a) {
+    using namespace PluginUi;
+    Settings& s = *v.settings;
+    BeginCard("##ucWanted");
+    Heading(ICON_FA_GEM, I18n::Tr("settings_wanted"), I18n::Tr("settings_wanted_help"));
+    a.settingsChanged |= ListTable(v, a, s.uniques, "##wanted", I18n::Key("settings_wanted_hint"), true);
+    const std::string addLabel = std::string(ICON_FA_PLUS "  ") + I18n::Tr("settings_tracked_add") + "###wantedAdd";
+    if (SubtleButton(addLabel.c_str())) {
+        s.uniques.push_back({ "", true, UC::kDefaultSound });
+        a.settingsChanged = true;
+    }
+    Tip(I18n::Tr("settings_wanted_add_tip"));
+    Hint(I18n::Tr("settings_wanted_note"));
+    EndCard();
+}
+
+void SoundCard(View& v, Actions& a) {
+    using namespace PluginUi;
+    Settings& s = *v.settings;
+    BeginCard("##ucSound");
+    Heading(ICON_FA_VOLUME_HIGH, I18n::Tr("settings_sounds"));
+    const char* volumeLabel = I18n::Tr("settings_sound_volume");
+    const LabelColumn col({ volumeLabel });
+    a.settingsChanged |= SliderIntRow(col, volumeLabel, "##volume", &s.soundVolume, 0, 100, "%d%%", I18n::Tr("settings_sound_volume_tip"));
+    Hint(I18n::Tr("settings_sounds_hint"));
+    const std::string openLabel = std::string(ICON_FA_FOLDER_OPEN "  ") + I18n::Tr("settings_sounds_open") + "###openSounds";
+    AlignRight(ButtonWidth(openLabel.c_str()));
+    if (SubtleButton(openLabel.c_str())) a.openSounds = true;
     EndCard();
 }
 
@@ -212,12 +291,10 @@ void NotifyCard(View& v, Actions& a) {
     a.settingsChanged |= Combo("##notifyTier", s.notifyMinTier, tiers, 4);
     Tip(I18n::Tr("settings_notify_min_tier_tip"));
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(!s.notify && !s.notifyStackables);
     a.settingsChanged |= SliderFloatRow(col, durationLabel, "##notifyDuration", &s.notifySeconds, 3.0f, 20.0f, "%.0f",
                                         I18n::Tr("settings_notify_duration_tip"));
     a.settingsChanged |= SliderIntRow(col, positionLabel, "##notifyPosition", &s.notifyPercent, 2, 80, "%d",
                                       I18n::Tr("settings_notify_position_tip"));
-    ImGui::EndDisabled();
     const std::string testLabel = std::string(ICON_FA_PLAY "  ") + I18n::Tr("settings_notify_test") + "###testNotify";
     AlignRight(ButtonWidth(testLabel.c_str()));
     if (SubtleButton(testLabel.c_str())) a.testToast = true;
@@ -346,7 +423,11 @@ void DrawSettingsPage(View& v, Actions& actions) {
     ImGui::Spacing();
     ContentCard(v, actions);
     ImGui::Spacing();
+    WantedCard(v, actions);
+    ImGui::Spacing();
     TrackedCard(v, actions);
+    ImGui::Spacing();
+    SoundCard(v, actions);
     ImGui::Spacing();
     TiersCard(v, actions);
     ImGui::Spacing();

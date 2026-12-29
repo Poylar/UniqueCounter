@@ -138,6 +138,10 @@ void Header(const View& v, const UC::MapRun* run, bool paused) {
         ImGui::SameLine(0.0f, 10.0f);
         Value(run->Value(), run->Value() > 0.0 ? kGain : kDim, v);
     }
+    if (v.settings->hudReset) {   // room for the reset button
+        ImGui::SameLine(0.0f, 8.0f);
+        ImGui::Dummy(ImVec2(line, line));
+    }
     ImGui::SetCursorScreenPos(ImVec2(win.x + ImGui::GetStyle().WindowPadding.x, win.y + height + 5.0f));
 }
 
@@ -159,8 +163,8 @@ void MapLine(const View& v, const UC::MapRun& run) {
         ImGui::SameLine(0.0f, 7.0f);
         ImGui::TextColored(TierColor(i), "%s", (std::string(names[i]) + Num(":%d", tiers[static_cast<size_t>(i)])).c_str());
     }
-    for (const std::string& raw : s.tracked) {
-        const std::string name = UC::Trim(raw);
+    for (const UC::Listed& l : s.tracked) {
+        const std::string name = UC::Trim(l.name);
         const int units = name.empty() ? 0 : run.Count(name);
         if (units == 0) continue;
         Separate();
@@ -259,6 +263,74 @@ void List(const View& v, const UC::MapRun& run) {
                            I18n::TrF("hud_more", { { "count", Num("%d", static_cast<int>(rows.size() - shown)) } }).c_str());
 }
 
+// The reset button in the window's top right corner. The window lets clicks through to the game,
+// so the button is a small window of its own; its question offers this map or everything.
+ImVec2 ResetPlace(const HudState& state) {
+    const float side = ImGui::GetTextLineHeight() + 6.0f;
+    return ImVec2(state.pos.x + state.size.x - side, state.pos.y);
+}
+bool OverReset(const HudState& state, const ImVec2& mouse) {
+    const float side = ImGui::GetTextLineHeight() + 6.0f;
+    const ImVec2 p = ResetPlace(state);
+    return mouse.x >= p.x && mouse.x < p.x + side && mouse.y >= p.y && mouse.y < p.y + side;
+}
+void ResetButton(const View& v, HudState& state, Actions& actions) {
+    const float side = ImGui::GetTextLineHeight() + 6.0f;
+    ImGui::SetNextWindowPos(ResetPlace(state), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(side, side), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    const bool begun = ImGui::Begin("##UniqueCounter.reset", nullptr,
+                                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
+                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::PopStyleVar(3);
+    if (begun) {
+        if (ImGui::InvisibleButton("##reset", ImVec2(side, side))) {
+            state.askingAll = false;
+            ImGui::OpenPopup("##ask");
+        }
+        const bool over = ImGui::IsItemHovered();
+        const ImVec2 at = ImGui::GetWindowPos(), icon = ImGui::CalcTextSize(ICON_FA_ROTATE_LEFT);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        if (over) dl->AddRectFilled(at, ImVec2(at.x + side, at.y + side), U32(kAccent, 0.35f), 4.0f);
+        dl->AddText(ImVec2(at.x + (side - icon.x) * 0.5f, at.y + (side - icon.y) * 0.5f), U32(over ? kText : kDim), ICON_FA_ROTATE_LEFT);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
+        if (over && !state.asking) ImGui::SetTooltip("%s", I18n::Tr("hud_reset_tip"));
+        state.asking = ImGui::BeginPopup("##ask");
+        if (state.asking) {
+            const UC::UniqueTracker& t = *v.tracker;
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+            if (state.askingAll)
+                ImGui::TextUnformatted(I18n::TrF("reset_all_confirm", { { "count", Num("%d", static_cast<int>(t.History().size())) } }).c_str());
+            else
+                ImGui::TextUnformatted(I18n::Tr("hud_reset_ask"));
+            ImGui::PopTextWrapPos();
+            if (state.askingAll) {
+                if (ImGui::Button(I18n::TrId("reset_all_yes"))) {
+                    actions.resetAll = true;
+                    ImGui::CloseCurrentPopup();
+                }
+            } else {
+                ImGui::BeginDisabled(!t.HasRun());
+                if (ImGui::Button(I18n::TrId("hud_reset_map"))) {
+                    actions.resetCurrent = true;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                if (ImGui::Button(I18n::TrId("hud_reset_all"))) state.askingAll = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(I18n::TrId("hud_reset_no"))) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar();
+        if (!state.asking) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());   // never under the HUD
+    }
+    ImGui::End();
+}
+
 } // namespace
 
 void DrawHudWindow(const View& v, bool movable, HudState& state, Actions& actions) {
@@ -272,10 +344,17 @@ void DrawHudWindow(const View& v, bool movable, HudState& state, Actions& action
     }
 
     // FarmCounter's hover-through: the window gives way while the cursor is over its place.
-    if (s.hideOnHover && !movable && state.size.x > 0.0f && io.MousePos.x >= state.pos.x &&
+    // The reset button stays, so that it can be found and pressed.
+    if (s.hideOnHover && !movable && !state.asking && state.size.x > 0.0f && io.MousePos.x >= state.pos.x &&
         io.MousePos.x < state.pos.x + state.size.x && io.MousePos.y >= state.pos.y &&
-        io.MousePos.y < state.pos.y + state.size.y)
-        return;
+        io.MousePos.y < state.pos.y + state.size.y) {
+        if (!s.hudReset) return;
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * s.hudScale);
+        const bool over = OverReset(state, io.MousePos);
+        if (!over) ResetButton(v, state, actions);
+        ImGui::PopFont();
+        if (!over) return;   // over the button the window is there again
+    }
 
     // The offsets are the distance of the window's corner from the same corner of the game.
     const bool right = s.corner == kTopRight || s.corner == kBottomRight;
@@ -337,6 +416,8 @@ void DrawHudWindow(const View& v, bool movable, HudState& state, Actions& action
     ImGui::End();
     if (movable) ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
+    if (s.hudReset) ResetButton(v, state, actions);
+    else state.asking = false;
     ImGui::PopFont();
 }
 

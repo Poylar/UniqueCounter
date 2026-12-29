@@ -38,6 +38,8 @@ std::string IconNameFor(const View& v, const std::string& stackableName) {
     if (want.empty()) return std::string();
     for (const UC::KnownItem& k : UC::kKnownCurrency)
         if (UC::LowerAscii(k.name) == want) return k.name;
+    for (const char* name : UC::kRarest)
+        if (UC::LowerAscii(name) == want) return name;
     if (v.resolver)
         for (const auto& kv : v.resolver->Paths())
             if (kv.second.fromHost && UC::LowerAscii(kv.second.english) == want) return kv.second.english;
