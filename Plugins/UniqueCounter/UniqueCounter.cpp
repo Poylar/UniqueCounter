@@ -261,6 +261,7 @@ public:
             m_soundsListedAt = m_pageDrawnAt;
             m_soundFiles = m_sounds.List();
         }
+        NoteEvents();   // also out of the game: what became of a sound tried here
         UcUi::View v = MakeView();
         v.sounds = &m_soundFiles;
         UcUi::Actions actions;
@@ -315,6 +316,7 @@ private:
         }
         if (a.testToast) PushTestToast();
         if (!a.playSound.empty()) m_sounds.Play(a.playSound, m_settings.soundVolume);
+        if (a.openData) ::ShellExecuteW(nullptr, L"open", ConfigFile("").parent_path().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         if (a.openSounds) ::ShellExecuteW(nullptr, L"open", m_sounds.Folder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         if (a.resetCurrent) Persist(SteadySeconds(), true);
     }
@@ -402,7 +404,7 @@ private:
 
         for (uint64_t serial : m_tracker.TakeNewDrops()) {
             const UC::Drop* d = m_tracker.FindDrop(serial);
-            if (!d || (d->IsUnique() && !m_settings.notify && m_settings.uniques.empty())) continue;
+            if (!d || (d->IsUnique() && !m_settings.notify && m_settings.uniques.empty() && m_settings.tracked.empty())) continue;
             UcUi::Toast t;
             t.serial = serial;
             t.seenAt = now;
@@ -523,6 +525,11 @@ private:
     // What the tracker decided, with the time from the first sighting: config/events.log and the
     // diagnostics. A wrong count can be followed from there.
     void NoteEvents() {
+        for (const UC::SoundReport& r : m_sounds.TakeReports()) {
+            LogLine(UcText::Num("%-32s", !r.played ? "sound FAILED" : r.error.empty() ? "sound played" : "another sound played") + r.file +
+                    (r.error.empty() ? "" : "  " + r.error));
+            m_diag.soundError = r.error.empty() ? std::string() : r.file + ": " + r.error;
+        }
         for (const UC::TrackEvent& e : m_tracker.TakeEvents()) {
             std::string line = UcText::Num("%-32s", UC::EventName(e.kind)) + e.name;
             if (e.stack > 1) line += UcText::Num(" x%d", e.stack);
@@ -640,7 +647,10 @@ private:
 
     // The line of a list the drop is on: what to do about it.
     const UC::Listed* ListedOf(const UC::Drop& d) const {
-        if (d.IsUnique()) return UC::FindListed(m_settings.uniques, { d.name, d.shown });
+        if (d.IsUnique()) {   // also when it was typed into the currency's list
+            const UC::Listed* l = UC::FindListed(m_settings.uniques, { d.name, d.shown });
+            return l ? l : UC::FindListed(m_settings.tracked, { d.name, d.shown });
+        }
         return UC::FindListed(m_settings.tracked, { d.name, UC::SeedName(d.path), d.base });
     }
     // Its sound, once a drop, as soon as its name is known.
@@ -648,6 +658,9 @@ private:
         const UC::Listed* l = ListedOf(d);
         if (l && !t.sounded) {
             t.sounded = true;
+            LogLine(UcText::Num("%-32s", "on the list") + l->name + (l->show ? "" : "  not shown") +
+                    (l->sound.empty() ? "  no sound" : "  sound " + l->sound) +
+                    (l->sound.empty() || m_settings.soundVolume > 0 ? "" : "  volume 0"));
             m_sounds.Play(l->sound, m_settings.soundVolume);
         }
         return l;
@@ -958,6 +971,6 @@ extern "C" PLUGIN_API void DestroyPlugin(PluginSDK::Plugin* plugin) {
 POEFIXER_PLUGIN_INFO(
     "UniqueCounter",
     "Drop Counter",
-    "1.4.0",
+    "1.4.1",
     "Alex D.",
     "Counts the uniques and high-tier currency that drop on each map, even ones your loot filter hides, with prices, map history, statistics and charts.")

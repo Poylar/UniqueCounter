@@ -81,6 +81,7 @@ struct Diag {
     double scanEvery = 0.0;               // the time between scans now, seconds
     double worstScanMs = 0.0;
     int backpackItems = -1;               // items of the last backpack read, -1 not read
+    std::string soundError;               // why the last sound did not play as asked, "" it did
     std::string saveError;                // the file that could not be written, "" none
     int64_t savedAt = 0;
     std::string configDir;
@@ -109,6 +110,7 @@ struct Actions {
     bool resetCurrent = false;
     bool testToast = false;
     std::string playSound;       // to hear it
+    bool openData = false;       // the config folder with events.log
     bool openSounds = false;     // the folder in Explorer
 };
 

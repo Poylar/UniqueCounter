@@ -24,6 +24,19 @@ using UcText::Show;
 
 namespace {
 
+// A table with its own scrolling keeps the wheel: at its end the page goes on. Before EndTable.
+void WheelToPage() {
+    const float wheel = ImGui::GetIO().MouseWheel;
+    ImGuiWindow* in = ImGui::GetCurrentWindow();
+    if (wheel == 0.0f || in->ScrollMax.y <= 0.0f || !ImGui::IsWindowHovered()) return;   // no scrolling: ImGui passes it on
+    if (wheel < 0.0f ? in->Scroll.y < in->ScrollMax.y : in->Scroll.y > 0.0f) return;
+    for (ImGuiWindow* w = in->ParentWindow; w; w = w->ParentWindow)
+        if (w->ScrollMax.y > 0.0f) {
+            ImGui::SetScrollY(w, std::clamp(w->Scroll.y - wheel * ImGui::GetFontSize() * 5.0f, 0.0f, w->ScrollMax.y));
+            return;
+        }
+}
+
 constexpr const char* kPeriodKeys[UC::kPeriodCount] = {
     I18n::Key("stats_period_today"), I18n::Key("stats_period_week"), I18n::Key("stats_period_month"),
     I18n::Key("stats_period_all") };
@@ -316,6 +329,7 @@ void StatsPage::DrawUniques(const View& v, const std::vector<const UC::MapRun*>&
         if (u.value > 0.0) ImGui::TextUnformatted(FormatValue(u.value, v).c_str());
         else ImGui::TextDisabled("%s", I18n::Tr("price_none"));
     }
+    WheelToPage();
     ImGui::EndTable();
 }
 
@@ -491,6 +505,7 @@ void StatsPage::DrawHistory(const View& v, const std::vector<const UC::MapRun*>&
             ImGui::TableSetColumnIndex(8);
             ImGui::TextUnformatted(FormatValue(run.Value(), v).c_str());
         }
+        WheelToPage();
         ImGui::EndTable();
     }
     if (selected) DrawRunDetails(v, *selected);
@@ -600,6 +615,7 @@ void StatsPage::DrawByArea(const View& v, const std::vector<const UC::MapRun*>& 
         const double rarity = row.AvgRarity();
         ImGui::TextUnformatted(rarity >= 0.0 ? Num("%.0f%%", rarity).c_str() : "-");
     }
+    WheelToPage();
     ImGui::EndTable();
 }
 

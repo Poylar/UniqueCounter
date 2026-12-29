@@ -221,5 +221,8 @@
   "settings_sound_volume": "Volume",
   "settings_sound_volume_tip": "Of the plugin's sounds. 0: silent.",
   "settings_sounds_hint": "Put your own .wav or .mp3 files into this folder: they appear in the lists above. A sound plays for 10 seconds at most.",
-  "settings_sounds_open": "Open the folder"
+  "settings_sounds_open": "Open the folder",
+  "settings_open_data": "Folder with the log",
+  "settings_open_data_tip": "Opens the plugin's config folder. If something goes wrong, send events.log from there.",
+  "settings_sound_failed": "The last sound did not play as asked. {error}"
 }

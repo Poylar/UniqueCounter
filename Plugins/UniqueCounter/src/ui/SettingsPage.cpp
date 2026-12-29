@@ -230,6 +230,13 @@ void SoundCard(View& v, Actions& a) {
     const LabelColumn col({ volumeLabel });
     a.settingsChanged |= SliderIntRow(col, volumeLabel, "##volume", &s.soundVolume, 0, 100, "%d%%", I18n::Tr("settings_sound_volume_tip"));
     Hint(I18n::Tr("settings_sounds_hint"));
+    if (v.diag && !v.diag->soundError.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Colors().Error);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(I18n::TrF("settings_sound_failed", { { "error", v.diag->soundError } }).c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
     const std::string openLabel = std::string(ICON_FA_FOLDER_OPEN "  ") + I18n::Tr("settings_sounds_open") + "###openSounds";
     AlignRight(ButtonWidth(openLabel.c_str()));
     if (SubtleButton(openLabel.c_str())) a.openSounds = true;
@@ -419,6 +426,11 @@ void Diagnostics(View& v) {
 } // namespace
 
 void DrawSettingsPage(View& v, Actions& actions) {
+    // At the top, in reach whatever the size of the menu.
+    const std::string openLabel = std::string(ICON_FA_FOLDER_OPEN "  ") + I18n::Tr("settings_open_data") + "###openData";
+    PluginUi::AlignRight(PluginUi::ButtonWidth(openLabel.c_str()));
+    if (PluginUi::SubtleButton(openLabel.c_str())) actions.openData = true;
+    PluginUi::Tip(I18n::Tr("settings_open_data_tip"));
     WindowCard(v, actions);
     ImGui::Spacing();
     ContentCard(v, actions);

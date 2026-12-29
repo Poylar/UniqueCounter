@@ -1,9 +1,12 @@
-// Sound.h - the sounds of a listed drop: .wav / .mp3 files in config/sounds, played by Windows
-// itself (MCI) on a thread of its own, so the game's frame never waits for a file. Three short
-// sounds are written there on the first run; the player's own files lie beside them.
+// Sound.h - the sounds of a listed drop: .wav / .mp3 files in config/sounds, played on a thread of
+// its own, so the game's frame never waits for a file. A .wav needs nothing but Windows' wave
+// output (a Windows without its media components plays it too); an .mp3 is decoded by Media
+// Foundation, else played by the old MCI player, else the built-in sound stands in for it. What
+// became of each is told (TakeReports). Three short sounds are written there on the first run.
 #pragma once
 
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
 #include <filesystem>
 #include <mutex>
@@ -12,6 +15,20 @@
 #include <vector>
 
 namespace UniqueCounter {
+
+struct SoundReport {
+    std::string file;
+    std::string error;    // "": played as asked
+    bool played = true;   // false: nothing was heard
+};
+
+// Samples ready for the wave output.
+struct Pcm {
+    std::vector<int16_t> samples;
+    int channels = 1, rate = 44100;
+};
+// A RIFF wave of 8, 16, 24 or 32 bits or float; false with the reason else.
+bool ReadWave(const std::filesystem::path& file, Pcm& out, std::string& error);
 
 class SoundPlayer {
 public:
@@ -25,13 +42,15 @@ public:
     // volume: 0 to 100. Returns at once.
     void Play(const std::string& name, int volume);
     void Stop();   // silence, and the thread ends
-    int Failures() const;
-    int Played() const;
+    std::vector<SoundReport> TakeReports();
 
 private:
     struct Job { std::filesystem::path file; int volume = 100; };
     void Run();
-    bool PlayFile(const Job& job);
+    SoundReport PlayFile(const Job& job);
+    bool PlayPcm(Pcm pcm, int volume, std::string& error);
+    bool PlayMci(const std::filesystem::path& file, int volume, std::string& error);
+    bool Stopped(double seconds);   // waits that long; true: Stop was asked
 
     std::filesystem::path m_folder;
     mutable std::mutex m_mutex;
@@ -39,7 +58,7 @@ private:
     std::deque<Job> m_jobs;
     std::thread m_thread;
     bool m_stop = false;
-    int m_failures = 0, m_played = 0;
+    std::vector<SoundReport> m_reports;
 };
 
 } // namespace UniqueCounter

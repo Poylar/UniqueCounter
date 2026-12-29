@@ -1,15 +1,15 @@
-## 1.4.0
+## 1.4.1
 
-- Список «Нужные уникальные»: впишите имя, и о таком предмете плагин сообщит при любых настройках тиров, со звуком.
-- Звук у каждой строки списков, стандартный или свой: файлы .wav и .mp3 в папке `config/sounds`. Громкость общая.
-- Mirror of Kalandra и Hinekora's Lock в списке валюты по умолчанию, со звуком. В старый список они добавятся один раз.
-- «Показать» у каждой валюты отдельно вместо одной галочки на все: валюта без галочки считается, но не всплывает вверху экрана.
-- Маленькая кнопка сброса прямо в окне: эта карта или вся статистика, с вопросом.
+- Звук больше не зависит от Windows Media: `.wav` играет и на урезанных сборках Windows. Если `.mp3` не читается, вместо него играет стандартный звук.
+- Если звук не сыграл, причина видна в разделе «Звуки» и в `events.log`. Там же видно, что предмет найден в списке.
+- Уникальный, вписанный в список валюты, тоже срабатывает.
+- Кнопка «Папка с журналом» вверху настроек.
+- Страница статистики прокручивается колесом и тогда, когда курсор над таблицей.
 
 ---
 
-- "Uniques I wait for": type a name, and that unique is announced whatever the tiers say, with a sound.
-- A sound for each line of the lists, a standard one or your own .wav / .mp3 file in `config/sounds`, with one volume.
-- Mirror of Kalandra and Hinekora's Lock are tracked by default, with a sound. An older list gets them once.
-- "Show" for each currency instead of one switch for all: a currency without it counts but does not pop up.
-- A small reset button in the window itself: this map or all statistics, after a question.
+- Sounds no longer need Windows Media: a `.wav` plays on stripped-down Windows too. An `.mp3` that cannot be read is replaced by the standard sound.
+- When a sound fails, the reason is shown under "Sounds" and in `events.log`, which also tells that a drop was found on a list.
+- A unique typed into the currency list works too.
+- A "Folder with the log" button at the top of the settings.
+- The statistics page scrolls by the wheel also over a table.

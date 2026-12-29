@@ -221,5 +221,8 @@
   "settings_sound_volume": "Громкость",
   "settings_sound_volume_tip": "Громкость звуков плагина. 0 — тишина.",
   "settings_sounds_hint": "Положите свои файлы .wav или .mp3 в эту папку: они появятся в списках выше. Звук играет не дольше 10 секунд.",
-  "settings_sounds_open": "Открыть папку"
+  "settings_sounds_open": "Открыть папку",
+  "settings_open_data": "Папка с журналом",
+  "settings_open_data_tip": "Открывает папку config плагина. Если что-то не так, пришлите оттуда events.log.",
+  "settings_sound_failed": "Последний звук не сыграл как надо. {error}"
 }
